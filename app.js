@@ -660,7 +660,7 @@ function persistBudgetBuilderState() {
 }
 
 function loadTeamHistoryState() {
-  const fallback = { version: 1, records: [], updatedAt: "" };
+  const fallback = { version: 1, records: [], selectedRaceKey: "", updatedAt: "" };
   try {
     const saved = JSON.parse(localStorage.getItem(TEAM_HISTORY_STORAGE_KEY) || "null");
     if (!saved) return fallback;
@@ -848,7 +848,6 @@ function bindEvents() {
   document.getElementById("deleteSetup")?.addEventListener("click", deleteSelectedSetup);
   document.getElementById("finishRace")?.addEventListener("click", finishCurrentRaceAndPrepareNext);
   document.getElementById("finishRaceDashboard")?.addEventListener("click", finishCurrentRaceAndPrepareNext);
-  document.getElementById("finishRaceFromHistory")?.addEventListener("click", finishCurrentRaceAndPrepareNext);
   document.getElementById("resetSetup")?.addEventListener("click", () => {
     state = hydrateFantasyState(clone(defaultState));
     renderAll(true);
@@ -858,6 +857,7 @@ function bindEvents() {
   bindDataHistoryEvents();
   bindBudgetBuilderEvents();
   bindBestTeamEvents();
+  bindTeamHistoryEvents();
 }
 
 function activateTab(tab) {
@@ -2882,7 +2882,7 @@ function getFantasyDraftSummary(team, draft) {
   const additionalTransfers = unlimitedTransfers ? 0 : Math.max(0, transfersUsed - freeTransferAllowance);
   const transferPenalty = additionalTransfers * 10;
   const unusedFreeTransfers = freeTransfersRemaining;
-  const nextRoundFreeTransferAllowance = activeChip === "LL" ? 2 : unusedFreeTransfers >= 1 ? 3 : 2;
+  const nextRoundFreeTransferAllowance = ["LL", "WC", "FF"].includes(activeChip) ? 2 : unusedFreeTransfers >= 1 ? 3 : 2;
   const remainingBudget = budgetCap - selectedTotal;
   const hasRequiredBoosts = activeChip === "3X"
     ? draft.tripleCaptain && draft.drivers.includes(draft.tripleCaptain) && draft.tripleCaptain !== draft.captain
@@ -3116,7 +3116,7 @@ function buildTeamHistoryTeamRecord(team) {
 }
 
 function serializeFantasyHistoryAsset(asset) {
-  const normalized = normalizeFantasyAsset(asset);
+  const normalized = getFantasyAssetMarketSnapshot(asset);
   return {
     role: normalized.role,
     short: normalized.short || inferFantasyShort(normalized.name),
@@ -3169,10 +3169,7 @@ function prepareFantasyTeamsForNextRace(record) {
 
 function getPostRaceFreeTransferAllowance(team, summary = getFantasyTeamCurrentTransferSummary(team)) {
   const activeChip = getFantasyTeamActiveChip(team);
-  if (activeChip === "LL") return 2;
-  if (activeChip === "WC") {
-    return getFantasyFreeTransferAllowance(team) >= 1 ? 3 : 2;
-  }
+  if (["LL", "WC", "FF"].includes(activeChip)) return 2;
   return summary.freeTransfersRemaining >= 1 ? 3 : 2;
 }
 
@@ -3204,7 +3201,7 @@ function formatFantasyArrow(value) {
   if (numeric > 0) return { symbol: "▵", className: "positive" };
   if (numeric <= -0.3) return { symbol: "▾", className: "negative" };
   if (numeric < 0) return { symbol: "▿", className: "negative" };
-  return { symbol: "▵", className: "neutral" };
+  return { symbol: "-", className: "neutral" };
 }
 
 function formatFantasyDelta(value) {
@@ -3462,6 +3459,7 @@ function mergeBudgetBuilderAsset(assetType, asset, rowMap) {
   const key = budgetKey(assetType, short);
   const row = rowMap.get(key) || normalizeBudgetBuilderRow({ season: 2026, round: budgetBuilderState.activeRound, assetType, short });
   const currentPrice = getBudgetCurrentPrice(row, assetType, short);
+  const previousPrice = getBudgetPreviousPrice(row, assetType, short);
   const displayRow = {
     ...row,
     key,
@@ -3470,6 +3468,7 @@ function mergeBudgetBuilderAsset(assetType, asset, rowMap) {
     name: asset.name,
     team: assetType === "driver" ? asset.constructor : asset.name,
     currentPrice,
+    previousPrice,
     color: getAssetDisplayColor(assetType === "driver" ? "drivers" : "constructors", asset),
   };
   return enrichBudgetBuilderRow(displayRow);
@@ -3872,6 +3871,14 @@ function getBudgetCurrentPrice(row, assetType, short) {
   const raceRecord = priceDatabase.races[getActivePriceRaceKey()] || {};
   const priceRecord = assetType === "driver" ? raceRecord.drivers?.[short] : raceRecord.constructors?.[short];
   return nullableNumber(priceRecord?.price, row.currentPrice ?? 0) ?? 0;
+}
+
+function getBudgetPreviousPrice(row, assetType, short) {
+  if (row.previousPrice !== null && row.previousPrice !== undefined) return row.previousPrice;
+  const previousRaceKey = getPreviousPriceRaceKey(getActivePriceRaceKey());
+  const raceRecord = previousRaceKey ? priceDatabase.races[previousRaceKey] || {} : {};
+  const priceRecord = assetType === "driver" ? raceRecord.drivers?.[short] : raceRecord.constructors?.[short];
+  return nullableNumber(priceRecord?.price, null);
 }
 
 function budgetKey(assetType, short) {
@@ -4782,14 +4789,45 @@ function renderTeamHistoryList() {
   const container = document.getElementById("teamHistoryList");
   if (!container) return;
   const records = Array.isArray(teamHistoryState.records) ? teamHistoryState.records : [];
+  const selectedRaceKey = records.some((record) => record.raceKey === teamHistoryState.selectedRaceKey)
+    ? teamHistoryState.selectedRaceKey
+    : records[0]?.raceKey || "";
+  if (selectedRaceKey !== teamHistoryState.selectedRaceKey) teamHistoryState.selectedRaceKey = selectedRaceKey;
+  const visibleRecords = selectedRaceKey ? records.filter((record) => record.raceKey === selectedRaceKey) : records;
   container.innerHTML = records.length
-    ? records.map(renderTeamHistoryRecord).join("")
+    ? `
+      <div class="team-history-controls">
+        <label>
+          <span>Race</span>
+          <select data-team-history-race>
+            ${records.map((record) => `
+              <option value="${escapeAttr(record.raceKey)}" ${record.raceKey === selectedRaceKey ? "selected" : ""}>
+                ${escapeHtml(record.raceLabel || record.gpName || record.raceKey)}
+              </option>
+            `).join("")}
+          </select>
+        </label>
+      </div>
+      ${visibleRecords.map(renderTeamHistoryRecord).join("")}
+    `
     : `
       <article class="simple-card team-history-empty">
         <h3>No race history yet</h3>
-        <p>Use Finish Race / Prepare Next after a GP ends. The app will store the race-used teams and prepare free transfers for the next round.</p>
+        <p>Race-used teams will appear here after the dashboard records a completed GP.</p>
       </article>
     `;
+}
+
+function bindTeamHistoryEvents() {
+  const container = document.getElementById("teamHistoryList");
+  if (!container) return;
+  container.addEventListener("change", (event) => {
+    const select = event.target.closest("[data-team-history-race]");
+    if (!select) return;
+    teamHistoryState.selectedRaceKey = select.value;
+    persistTeamHistoryState();
+    renderTeamHistoryList();
+  });
 }
 
 function renderTeamHistoryRecord(record) {

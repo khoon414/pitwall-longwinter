@@ -4121,6 +4121,34 @@ main::-webkit-scrollbar-thumb {
   scrollbar-width: thin;
 }
 
+.team-history-controls {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 34px;
+}
+
+.team-history-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-family: var(--font-hud);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+
+.team-history-controls select {
+  min-width: 180px;
+  border: 1px solid rgba(140, 183, 213, 0.24);
+  border-radius: 6px;
+  background: rgba(3, 11, 19, 0.9);
+  color: var(--text);
+  padding: 7px 30px 7px 10px;
+  font-family: var(--font-hud);
+  font-size: 0.72rem;
+}
+
 .team-history-record {
   border: 1px solid rgba(140, 183, 213, 0.2);
   border-radius: var(--radius);
