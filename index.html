@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>깅겨울의 피트월 | F1 Fantasy Strategy Lab</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand-block">
+          <h1>깅겨울의 피트월</h1>
+          <div class="brand-subtitle">Pitwall LongWinter</div>
+          <p>F1 FANTASY STRATEGY LAB</p>
+        </div>
+        <div class="session-strip auto-session-strip" aria-label="다가올 F1 세션 정보">
+          <div class="session-card session-gp">
+            <span>Next GP</span>
+            <strong id="autoGpName">--</strong>
+            <small id="autoGpMeta">공식 캘린더 동기화 중</small>
+          </div>
+          <div class="session-card">
+            <span>Session</span>
+            <strong id="autoSessionName">--</strong>
+            <small id="autoSessionDate">--</small>
+          </div>
+          <div class="session-card countdown-card">
+            <span>Countdown</span>
+            <strong id="sessionCountdown">--일 --시간 --분 --초</strong>
+            <small id="countdownMode">real-time</small>
+          </div>
+          <button id="openCalendar" class="calendar-button" type="button" title="2026 F1 calendar">
+            <span class="calendar-icon" aria-hidden="true">▦</span>
+            <span>Calendar</span>
+          </button>
+        </div>
+      </header>
+
+      <nav class="tabbar" aria-label="앱 섹션">
+        <button class="tab-button active" type="button" data-tab="dashboard">Dashboard</button>
+        <button class="tab-button" type="button" data-tab="team-builder">Team Builder</button>
+        <button class="tab-button" type="button" data-tab="best-team">Best Team</button>
+        <button class="tab-button" type="button" data-tab="budget-builder">Budget Builder DB</button>
+        <button class="tab-button" type="button" data-tab="team-history">Team History</button>
+        <button class="tab-button" type="button" data-tab="history">Data History</button>
+        <button class="tab-button" type="button" data-tab="chip-planner">Chip Planner</button>
+        <button class="tab-button" type="button" data-tab="settings">Settings</button>
+      </nav>
+
+      <main>
+        <section class="tab-panel active" id="dashboard" data-panel="dashboard">
+          <div class="dashboard-grid">
+            <aside class="left-rail">
+              <section class="panel accent-cyan dashboard-race-preview-panel">
+                <div class="panel-title">
+                  <span class="icon-box">GP</span>
+                  <h2>Race Preview</h2>
+                </div>
+                <div class="dashboard-race-preview-meta">
+                  <strong id="dashboardRailRaceLabel">Current Race</strong>
+                  <span id="dashboardRailSessionLabel">Session status</span>
+                </div>
+                <label class="dashboard-race-preview-notes">
+                  <span>Key Notes</span>
+                  <textarea id="dashboardRacePreviewNotes" rows="8" placeholder="레이스 프리뷰, 날씨, 타이어, 팀별 주요 변수를 메모하세요."></textarea>
+                </label>
+              </section>
+              <section class="panel accent-blue">
+                <div class="panel-title">
+                  <span class="icon-box">▣</span>
+                  <h2>경기 정보</h2>
+                </div>
+                <label class="field">
+                  <span>라운드</span>
+                  <input id="roundName" type="text" value="Round 12 / 24">
+                </label>
+                <label class="field">
+                  <span>트랙/국가</span>
+                  <input id="trackName" type="text" value="Silverstone / UK">
+                </label>
+                <label class="field">
+                  <span>전략 메모</span>
+                  <textarea id="eventNote" rows="3">스프린트 여부, 날씨, 세이프티카 확률을 입력하세요.</textarea>
+                </label>
+              </section>
+
+              <section class="panel accent-red">
+                <div class="panel-title">
+                  <span class="icon-box">≡</span>
+                  <h2>팀 예산</h2>
+                </div>
+                <div class="metric-input-grid">
+                  <label>
+                    <span>전체 예산</span>
+                    <input id="totalBudget" type="number" step="0.1" value="118">
+                  </label>
+                  <label>
+                    <span>남은 예산</span>
+                    <input id="remainingBudget" type="number" step="0.1" value="0.3">
+                  </label>
+                </div>
+                <div class="large-readout"><span id="budgetReadout">$118.0M</span></div>
+              </section>
+
+              <section class="panel accent-cyan">
+                <div class="panel-title">
+                  <span class="icon-box">↔</span>
+                  <h2>무료 이적</h2>
+                </div>
+                <div class="metric-input-grid">
+                  <label>
+                    <span>사용 가능</span>
+                    <input id="freeTransfers" type="number" min="0" step="1" value="3">
+                  </label>
+                  <label>
+                    <span>사용 예정</span>
+                    <input id="plannedTransfers" type="number" min="0" step="1" value="0">
+                  </label>
+                </div>
+                <p class="hint-line">초과 이적은 자동으로 페널티에 반영됩니다.</p>
+              </section>
+
+              <section class="panel accent-violet">
+                <div class="panel-title">
+                  <span class="icon-box">⚡</span>
+                  <h2>칩 상태</h2>
+                </div>
+                <div class="chip-list">
+                  <label><span>T1 WinterKim</span><select id="chipT1"><option>사용 가능</option><option>사용 완료</option><option>보류</option></select></label>
+                  <label><span>T2 LateWinter</span><select id="chipT2"><option>사용 가능</option><option>사용 완료</option><option>보류</option></select></label>
+                  <label><span>T3 LongWinter</span><select id="chipT3"><option>사용 가능</option><option>사용 완료</option><option>보류</option></select></label>
+                </div>
+              </section>
+
+              <section class="panel host-panel">
+                <div class="panel-title red-title">
+                  <span class="icon-box">●</span>
+                  <h2>진행자 화면</h2>
+                </div>
+                <div class="host-placeholder">
+                  <div class="avatar-shape"></div>
+                  <span class="mic-mark">▮</span>
+                </div>
+              </section>
+            </aside>
+
+            <section class="center-stage">
+              <div class="dashboard-action-row">
+                <span id="dashboardRaceLabel" class="dashboard-race-label">Current race team</span>
+                <button id="finishRaceDashboard" class="primary-button finish-race-button" type="button">Finish Race / Prepare Next</button>
+              </div>
+              <div class="fantasy-team-grid" id="fantasyTeams"></div>
+            </section>
+
+            <aside class="right-rail">
+              <section class="panel delta-panel accent-blue">
+                <div class="panel-title">
+                  <span class="icon-box">⌁</span>
+                  <h2>포인트 델타 요약</h2>
+                </div>
+                <div class="summary-list" id="deltaSummary"></div>
+              </section>
+
+              <section class="panel recommendation-panel accent-teal">
+                <div class="panel-title">
+                  <span class="icon-box">★</span>
+                  <h2>추천 전략</h2>
+                </div>
+                <div class="recommendation-box" id="recommendationBox">
+                  <strong>Hold chip</strong>
+                  <span>입력값을 바탕으로 자동 계산됩니다.</span>
+                </div>
+              </section>
+
+              <section class="panel risk-panel accent-yellow">
+                <div class="panel-title">
+                  <span class="icon-box">◒</span>
+                  <h2>신뢰도 / 리스크</h2>
+                </div>
+                <div class="risk-controls">
+                  <label><span>날씨 리스크</span><select id="weatherRisk"><option>Low</option><option selected>Medium</option><option>High</option></select></label>
+                  <label><span>타이어 스트레스</span><select id="tyreRisk"><option selected>Low</option><option>Medium</option><option>High</option></select></label>
+                  <label><span>DNF 리스크</span><select id="dnfRisk"><option selected>Low</option><option>Medium</option><option>High</option></select></label>
+                  <label><span>컨스트럭터 불확실성</span><select id="constructorRisk"><option selected>Low</option><option>Medium</option><option>High</option></select></label>
+                </div>
+                <div class="risk-meter" aria-label="신뢰도 점수">
+                  <div class="risk-meter-track"><span id="riskMeterFill"></span></div>
+                  <div class="confidence-readout"><strong id="confidenceScore">--</strong><span>신뢰도</span></div>
+                </div>
+              </section>
+
+              <section class="panel checklist-panel accent-cyan">
+                <div class="panel-title">
+                  <span class="icon-box">☑</span>
+                  <h2>핵심 체크포인트</h2>
+                </div>
+                <label><input class="check-item" type="checkbox" checked> 타이어 마모 & 세이프티카 확률</label>
+                <label><input class="check-item" type="checkbox" checked> 날씨 변화 & 강수 가능성</label>
+                <label><input class="check-item" type="checkbox"> 상위 팀 업그레이드 영향</label>
+                <label><input class="check-item" type="checkbox"> 예선 운용 및 이적 타이밍</label>
+              </section>
+
+              <section class="panel save-panel accent-red">
+                <div class="panel-title">
+                  <span class="icon-box">▤</span>
+                  <h2>저장 / 불러오기</h2>
+                </div>
+                <label class="field">
+                  <span>세팅 이름</span>
+                  <input id="setupName" type="text" value="Silverstone MVP Setup">
+                </label>
+                <div class="button-row">
+                  <button id="saveSetup" class="primary-button" type="button">저장</button>
+                  <button id="resetSetup" class="ghost-button" type="button">샘플 복원</button>
+                </div>
+                <label class="field">
+                  <span>저장된 세팅</span>
+                  <select id="savedSetups"></select>
+                </label>
+                <div class="button-row">
+                  <button id="loadSetup" class="ghost-button" type="button">불러오기</button>
+                  <button id="deleteSetup" class="danger-button" type="button">삭제</button>
+                </div>
+                <div class="button-row">
+                  <button id="finishRace" class="primary-button finish-race-button" type="button">Finish Race / Prepare Next</button>
+                </div>
+                <p class="save-status" id="saveStatus">localStorage에만 저장됩니다.</p>
+              </section>
+            </aside>
+          </div>
+
+          <section class="preview-dock">
+            <div class="preview-heading">
+              <div>
+                <span>Output Preview</span>
+                <h2>방송 / 쇼츠 캡처 레이아웃</h2>
+              </div>
+              <p>고정 비율 프레임입니다. 브라우저 캡처나 OBS 윈도우 캡처에 맞춰 사용하세요.</p>
+            </div>
+            <div class="preview-grid">
+              <article class="preview-frame stream-frame" aria-label="16:9 Stream View">
+                <div class="preview-label">16:9 Stream View</div>
+                <div id="streamPreview" class="stream-preview"></div>
+              </article>
+              <article class="preview-frame shorts-frame" aria-label="9:16 Shorts View">
+                <div class="preview-label">9:16 Shorts View</div>
+                <div id="shortsPreview" class="shorts-preview"></div>
+              </article>
+            </div>
+          </section>
+        </section>
+
+        <section class="tab-panel" id="team-builder" data-panel="team-builder">
+          <div class="section-shell">
+            <h2>Team Builder</h2>
+            <p>현재 MVP에서는 대시보드의 Base Team, Limitless Team 입력값이 팀 빌더 역할을 합니다.</p>
+            <div class="compact-mirror" id="teamBuilderMirror"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="comparison" data-panel="comparison">
+          <div class="section-shell">
+            <h2>Comparison</h2>
+            <p>델타 계산, 리스크 보정, 추천 판단을 분리해서 확인하는 화면입니다.</p>
+            <div class="comparison-readout" id="comparisonReadout"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="budget-builder" data-panel="budget-builder">
+          <div class="section-shell budget-builder-shell">
+            <h2>Budget Builder DB</h2>
+            <p><strong>Unofficial estimate.</strong> F1 Fantasy의 정확한 가격 변동 공식은 공식 공개가 아니므로, 다음 단계에서 3-race rolling PPM 테이블로 확장합니다.</p>
+            <div class="budget-placeholder" id="budgetPlaceholder"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="price-history" data-panel="price-history">
+          <div class="section-shell price-history-shell">
+            <h2>Price History</h2>
+            <div id="legacyPriceHistoryMount"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="chip-planner" data-panel="chip-planner">
+          <div class="section-shell">
+            <h2>Chip Planner</h2>
+            <p>현재 추천 결과와 칩 상태를 함께 보는 MVP 계획판입니다.</p>
+            <div class="planner-grid" id="chipPlanner"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="team-history" data-panel="team-history">
+          <div class="section-shell team-history-shell">
+            <div class="section-header">
+              <div>
+                <h2>Team History</h2>
+                <p>Race-used fantasy teams are recorded with drivers, constructors, chips, transfers, and race-time prices.</p>
+              </div>
+              <button id="finishRaceFromHistory" class="primary-button finish-race-button" type="button">Finish Current Race</button>
+            </div>
+            <div class="team-history-list" id="teamHistoryList"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="best-team" data-panel="best-team">
+          <div class="section-shell best-team-shell" id="bestTeamMount"></div>
+        </section>
+
+        <section class="tab-panel" id="history" data-panel="history">
+          <div class="section-shell data-history-shell">
+            <div class="data-history-toolbar">
+              <div class="price-view-toggle" role="group" aria-label="Data history view mode">
+                <button type="button" data-history-view="points" aria-pressed="true">Points</button>
+                <button type="button" data-history-view="price" aria-pressed="false">Price</button>
+              </div>
+            </div>
+            <div class="data-history-view active" id="pointsHistoryMount" data-history-panel="points"></div>
+            <div class="data-history-view" id="priceHistoryMount" data-history-panel="price"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="race-calendar" data-panel="race-calendar">
+          <div class="section-shell race-calendar-shell">
+            <div class="section-header">
+              <div>
+                <h2>2026 F1 Race Calendar</h2>
+                <p>공식 F1 캘린더의 레이스 주말 날짜와 상세 페이지의 세션 시각을 앱 데이터로 저장했습니다. 세션 시각은 UTC 기준으로 보관합니다.</p>
+              </div>
+              <span id="calendarSourceStamp">Source: formula1.com</span>
+            </div>
+            <div class="calendar-list" id="raceCalendarList"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" id="settings" data-panel="settings">
+          <div class="section-shell">
+            <h2>Settings</h2>
+            <div class="settings-grid">
+              <label><span>채널명</span><input id="channelTitle" type="text" value="깅겨울의 피트월"></label>
+              <label><span>영문 부제</span><input id="channelSubtitle" type="text" value="Pitwall Strategy Lab"></label>
+              <label><span>방송용 메인 문구</span><input id="mainDecision" type="text" value="Limitless 후보 점검"></label>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="data/f1-2026-calendar.js"></script>
+    <script src="data/f1-2026-sessions.js"></script>
+    <script src="data/fantasy-points-history.js"></script>
+    <script src="data/fantasy-price-history.js"></script>
+    <script src="src/lib/budgetModel.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
