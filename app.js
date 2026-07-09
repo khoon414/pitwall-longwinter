@@ -2188,6 +2188,41 @@ function getActivePriceRaceKey() {
   return pricedRaceKeys[pricedRaceKeys.length - 1] || activeFantasyKey || "";
 }
 
+function getPreviousPriceRaceKey(activeRaceKey = getActivePriceRaceKey()) {
+  const pricedRaceKeys = Object.keys(priceDatabase?.races || {});
+  const raceOptions = getRaceOptions();
+  const activeIndex = raceOptions.findIndex((race) => race.key === activeRaceKey);
+  if (activeIndex > 0) {
+    for (let index = activeIndex - 1; index >= 0; index -= 1) {
+      if (pricedRaceKeys.includes(raceOptions[index].key)) return raceOptions[index].key;
+    }
+  }
+  const pricedIndex = pricedRaceKeys.indexOf(activeRaceKey);
+  return pricedIndex > 0 ? pricedRaceKeys[pricedIndex - 1] : "";
+}
+
+function getFantasyAssetMarketSnapshot(item) {
+  const assetItem = normalizeFantasyAsset(item);
+  const short = assetItem.short || inferFantasyShort(assetItem.name);
+  const kind = assetItem.role === "constructor" ? "constructors" : "drivers";
+  const activeRaceKey = getActivePriceRaceKey();
+  const previousRaceKey = getPreviousPriceRaceKey(activeRaceKey);
+  const currentRecord = getRacePriceRecord(activeRaceKey, kind, short);
+  const previousRecord = previousRaceKey ? getRacePriceRecord(previousRaceKey, kind, short) : {};
+  const currentPrice = nullableNumber(currentRecord.price, nullableNumber(assetItem.price, null));
+  const previousPrice = nullableNumber(previousRecord.price, null);
+  const priceChange = currentPrice !== null && previousPrice !== null
+    ? Math.round((currentPrice - previousPrice) * 10) / 10
+    : toNumber(assetItem.priceChange);
+  return {
+    ...assetItem,
+    price: currentPrice,
+    priceChange,
+    activePriceRaceKey: activeRaceKey,
+    previousPriceRaceKey: previousRaceKey,
+  };
+}
+
 function getActiveFantasyRaceOption() {
   const activeKey = getActiveFantasyRaceKey();
   return getRaceOptions().find((race) => race.key === activeKey);
@@ -2278,7 +2313,7 @@ function renderFantasyTeamInfo(team) {
 
 function calculateFantasyTeamWorkingBudget(team) {
   const selectedTotal = [...(team.drivers || []), ...(team.constructors || [])]
-    .map((item) => normalizeFantasyAsset(item))
+    .map((item) => getFantasyAssetMarketSnapshot(item))
     .reduce((sum, item) => sum + toNumber(item.price), 0);
   const remaining = getFantasyTeamActiveChip(team) === "LL" ? 0 : toNumber(team.costCap);
   return selectedTotal + remaining;
@@ -2306,7 +2341,7 @@ function getFantasyTeamAssetChanges(team) {
 }
 
 function renderFantasyAsset(item, layout = "", teamKey = "", group = "", index = 0) {
-  const assetItem = normalizeFantasyAsset(item);
+  const assetItem = getFantasyAssetMarketSnapshot(item);
   const imagePath = assetItem.role === "constructor"
     ? `/public/assets/constructors/${assetItem.image}`
     : `/public/assets/drivers/${assetItem.image}`;
