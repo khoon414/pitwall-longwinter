@@ -336,6 +336,8 @@ const defaultState = {
   teamBuilder: {
     drivers: [],
     constructors: [],
+    teamName: "Team Builder",
+    teamTag: "TB",
     budgetLimit: "",
     listType: "driver",
     search: "",
@@ -436,6 +438,7 @@ const defaultState = {
 let state = hydrateFantasyState(loadCurrentState());
 let priceDatabase = loadPriceDatabase();
 let priceHistoryViewMode = "price";
+let priceHistorySelectedRaceKey = "";
 let dataHistoryViewMode = "points";
 let budgetBuilderState = loadBudgetBuilderState();
 let teamHistoryState = loadTeamHistoryState();
@@ -444,6 +447,8 @@ let fantasyAssetDragState = null;
 let standaloneBuilderDragState = null;
 let bestTeamState = { raceKey: "", mode: "ll", budgetLimit: 118, order: { drivers: [], constructors: [] } };
 let bestTeamDragState = null;
+
+syncFantasyDataSources();
 
 const priceHistoryDriverRankOrder = [];
 const priceHistoryConstructorRankOrder = [];
@@ -784,6 +789,22 @@ function bindEvents() {
   const teamBuilderPanel = document.getElementById("team-builder");
   if (teamBuilderPanel) {
     teamBuilderPanel.addEventListener("input", (event) => {
+      const teamNameInput = event.target.closest("[data-builder-team-name]");
+      if (teamNameInput) {
+        getStandaloneTeamBuilderState().teamName = teamNameInput.value;
+        persistCurrent();
+        return;
+      }
+
+      const teamTagInput = event.target.closest("[data-builder-team-tag]");
+      if (teamTagInput) {
+        const tag = teamTagInput.value.replace(/[^a-z]/gi, "").slice(0, 2).toUpperCase();
+        teamTagInput.value = tag;
+        getStandaloneTeamBuilderState().teamTag = tag;
+        persistCurrent();
+        return;
+      }
+
       const budgetInput = event.target.closest("[data-builder-budget]");
       if (budgetInput) {
         getStandaloneTeamBuilderState().budgetLimit = budgetInput.value;
@@ -801,6 +822,12 @@ function bindEvents() {
     });
 
     teamBuilderPanel.addEventListener("click", (event) => {
+      const captureButton = event.target.closest("[data-builder-capture]");
+      if (captureButton) {
+        captureStandaloneTeamBuilderCard(captureButton);
+        return;
+      }
+
       const tabButton = event.target.closest("[data-builder-tab]");
       if (tabButton) {
         getStandaloneTeamBuilderState().listType = tabButton.dataset.builderTab;
@@ -1347,10 +1374,10 @@ function renderPriceDatabaseEditor() {
   if (!raceSelect || !grid) return;
 
   const raceOptions = getRaceOptions();
-  if ((!priceDatabase.activeRaceKey || !raceOptions.some((race) => race.key === priceDatabase.activeRaceKey)) && raceOptions.length) {
-    priceDatabase.activeRaceKey = getDefaultPriceRaceKey() || raceOptions[0].key;
+  if ((!priceHistorySelectedRaceKey || !raceOptions.some((race) => race.key === priceHistorySelectedRaceKey)) && raceOptions.length) {
+    priceHistorySelectedRaceKey = getActivePriceRaceKey() || getDefaultPriceRaceKey() || raceOptions[0].key;
   }
-  const activeRaceKey = priceDatabase.activeRaceKey || raceOptions[0]?.key || "";
+  const activeRaceKey = priceHistorySelectedRaceKey || raceOptions[0]?.key || "";
   raceSelect.innerHTML = raceOptions
     .map((race) => `<option value="${escapeAttr(race.key)}">${escapeHtml(race.label)}</option>`)
     .join("");
@@ -1511,7 +1538,7 @@ function bindDataHistoryEvents() {
 
   historyPanel.addEventListener("change", (event) => {
     if (event.target.id !== "priceRaceSelect") return;
-    priceDatabase.activeRaceKey = event.target.value;
+    priceHistorySelectedRaceKey = event.target.value;
     renderPriceDatabaseEditor();
   });
 
@@ -1864,8 +1891,8 @@ function renderBestTeamVirtualCard(title, subtitle, lineup, activeRace) {
     tagClass: "builder",
     name: title,
     costCap: Number.isFinite(lineup.cost) ? lineup.cost : 0,
-    drivers: orderedDrivers.map((asset) => createBestTeamFantasyAsset(asset, asset.short === lineup.captain.short)),
-    constructors: orderedConstructors.map((asset) => createBestTeamFantasyAsset(asset, false)),
+    drivers: orderedDrivers.map((asset) => createBestTeamFantasyAsset(asset, asset.short === lineup.captain.short, activeRace.raceKey)),
+    constructors: orderedConstructors.map((asset) => createBestTeamFantasyAsset(asset, false, activeRace.raceKey)),
   };
   return `
     <article class="fantasy-team-card best-team-virtual-card">
@@ -1911,8 +1938,9 @@ function renderBestTeamFantasyAsset(item, group, index) {
     .replace('draggable="false"', 'draggable="true"');
 }
 
-function createBestTeamFantasyAsset(asset, captain = false) {
-  return fantasyAsset(
+function createBestTeamFantasyAsset(asset, captain = false, marketRaceKey = "") {
+  return {
+    ...fantasyAsset(
     asset.role,
     asset.name,
     asset.meta,
@@ -1921,7 +1949,10 @@ function createBestTeamFantasyAsset(asset, captain = false) {
     asset.image,
     captain,
     asset.color || "#24e6d0"
-  );
+    ),
+    // Best Team must use the selected completed race's market, not today's active market.
+    marketRaceKey,
+  };
 }
 
 function renderBestTeamPointsPanel(lineup, budgetLimit) {
@@ -2179,12 +2210,12 @@ function getActiveFantasyRaceKey() {
 
 function getActivePriceRaceKey() {
   const pricedRaceKeys = Object.keys(priceDatabase?.races || FANTASY_PRICE_HISTORY?.races || {});
+  const activeFantasyKey = getActiveFantasyRaceKey();
+  if (activeFantasyKey && pricedRaceKeys.includes(activeFantasyKey)) return activeFantasyKey;
   const activePriceKey = priceDatabase?.activeRaceKey;
   if (activePriceKey && pricedRaceKeys.includes(activePriceKey)) return activePriceKey;
   const defaultPriceKey = getDefaultPriceRaceKey();
   if (defaultPriceKey && pricedRaceKeys.includes(defaultPriceKey)) return defaultPriceKey;
-  const activeFantasyKey = getActiveFantasyRaceKey();
-  if (activeFantasyKey && pricedRaceKeys.includes(activeFantasyKey)) return activeFantasyKey;
   return pricedRaceKeys[pricedRaceKeys.length - 1] || activeFantasyKey || "";
 }
 
@@ -2205,7 +2236,10 @@ function getFantasyAssetMarketSnapshot(item) {
   const assetItem = normalizeFantasyAsset(item);
   const short = assetItem.short || inferFantasyShort(assetItem.name);
   const kind = assetItem.role === "constructor" ? "constructors" : "drivers";
-  const activeRaceKey = getActivePriceRaceKey();
+  const requestedRaceKey = assetItem.marketRaceKey;
+  const activeRaceKey = requestedRaceKey && priceDatabase.races?.[requestedRaceKey]
+    ? requestedRaceKey
+    : getActivePriceRaceKey();
   const previousRaceKey = getPreviousPriceRaceKey(activeRaceKey);
   const currentRecord = getRacePriceRecord(activeRaceKey, kind, short);
   const previousRecord = previousRaceKey ? getRacePriceRecord(previousRaceKey, kind, short) : {};
@@ -2320,8 +2354,7 @@ function calculateFantasyTeamWorkingBudget(team) {
 }
 
 function getFantasyTeamAssetChanges(team) {
-  const baseline = previousRaceFantasyBaselines[team.key];
-  if (!baseline) return [];
+  const baseline = getFantasyTeamBaselineCodes(team);
   const previousCodes = [...(baseline.drivers || []), ...(baseline.constructors || [])];
   const currentCodes = [
     ...(team.drivers || []).map((item) => normalizeFantasyAsset(item).short),
@@ -2574,14 +2607,75 @@ function closeFantasyTeamManager() {
   document.querySelector(".team-manager-backdrop")?.remove();
 }
 
+function getTeamHistoryRecordRound(record) {
+  const explicitRound = Number(record?.round);
+  if (Number.isFinite(explicitRound) && explicitRound > 0) return explicitRound;
+  const race = getRaceOptions().find((item) => item.key === record?.raceKey);
+  return Number(race?.event?.round) || 0;
+}
+
+function getLatestTeamHistoryRecord() {
+  return (teamHistoryState?.records || [])
+    .filter((record) => getTeamHistoryRecordRound(record) > 0)
+    .sort((a, b) => getTeamHistoryRecordRound(b) - getTeamHistoryRecordRound(a))[0] || null;
+}
+
+function getTeamHistoryBaseline(teamKey) {
+  const activeRace = getActiveFantasyRaceOption();
+  const activeRound = Number(activeRace?.event?.round) || 0;
+  if (!activeRound) return null;
+
+  const record = (teamHistoryState?.records || [])
+    .filter((item) => getTeamHistoryRecordRound(item) < activeRound)
+    .sort((a, b) => getTeamHistoryRecordRound(b) - getTeamHistoryRecordRound(a))[0];
+  const teamRecord = record?.teams?.find((item) => item.teamKey === teamKey);
+  if (!teamRecord) return null;
+
+  const drivers = (teamRecord.drivers || []).map((asset) => asset.short).filter(Boolean);
+  const constructors = (teamRecord.constructors || []).map((asset) => asset.short).filter(Boolean);
+  if (!drivers.length || !constructors.length) return null;
+
+  return {
+    raceKey: record.raceKey,
+    drivers,
+    constructors,
+    freeTransferAllowance: Number(teamRecord.nextRoundFreeTransferAllowance) || 2,
+  };
+}
+
+function syncFantasyDataSources() {
+  const raceOptions = getRaceOptions();
+  const activeRaceKey = getActiveFantasyRaceKey();
+  const activeIndex = raceOptions.findIndex((race) => race.key === activeRaceKey);
+  const latestRecord = getLatestTeamHistoryRecord();
+  const latestRound = getTeamHistoryRecordRound(latestRecord);
+
+  // A completed Team History record advances the live dashboard to the next race on reload.
+  if (latestRecord && activeIndex >= 0 && latestRound >= Number(raceOptions[activeIndex].event?.round)) {
+    const nextRace = raceOptions[activeIndex + 1];
+    if (nextRace) state.fantasyRace.activeRaceKey = nextRace.key;
+  }
+
+  const linkedRaceKey = getActiveFantasyRaceKey();
+  if (priceDatabase.races?.[linkedRaceKey]) priceDatabase.activeRaceKey = linkedRaceKey;
+
+  (state.fantasyTeams || []).forEach((team) => {
+    const historyBaseline = getTeamHistoryBaseline(team.key);
+    if (!historyBaseline) return;
+    team.baselineDrivers = historyBaseline.drivers.slice();
+    team.baselineConstructors = historyBaseline.constructors.slice();
+    team.freeTransferAllowance = historyBaseline.freeTransferAllowance;
+  });
+}
+
 function applyFantasyBaselineMemory(candidateState) {
   if (!candidateState?.fantasyTeams) return candidateState;
   candidateState.fantasyTeams.forEach((team) => {
     const baseline = previousRaceFantasyBaselines[team.key];
     if (!baseline) return;
-    team.baselineDrivers = baseline.drivers.slice();
-    team.baselineConstructors = baseline.constructors.slice();
-    team.freeTransferAllowance = baseline.freeTransferAllowance;
+    if (!Array.isArray(team.baselineDrivers)) team.baselineDrivers = baseline.drivers.slice();
+    if (!Array.isArray(team.baselineConstructors)) team.baselineConstructors = baseline.constructors.slice();
+    if (!Number.isFinite(Number(team.freeTransferAllowance))) team.freeTransferAllowance = baseline.freeTransferAllowance;
   });
   return candidateState;
 }
@@ -2871,7 +2965,10 @@ function getFantasyDraftSummary(team, draft) {
   const baseline = getFantasyTeamBaselineCodes(team);
   const selectedTotal = [...draft.drivers.map((short) => getFantasyAssetOption("driver", short)), ...draft.constructors.map((short) => getFantasyAssetOption("constructor", short))]
     .reduce((sum, asset) => sum + toNumber(asset?.price), 0);
-  const originalTotal = [...team.drivers, ...team.constructors].reduce((sum, asset) => sum + toNumber(asset.price), 0);
+  // Keep the draft budget on the same current-race market as the selectable assets.
+  const originalTotal = [...team.drivers, ...team.constructors]
+    .map((asset) => getFantasyAssetMarketSnapshot(asset))
+    .reduce((sum, asset) => sum + toNumber(asset.price), 0);
   const budgetCap = unlimitedBudget ? Infinity : originalTotal + toNumber(team.costCap);
   const freeTransferAllowance = getFantasyFreeTransferAllowance(team);
   const driverTransfers = draft.drivers.filter((short) => !baseline.drivers.includes(short)).length;
@@ -2999,7 +3096,7 @@ function getFantasyTeamTransferDisplay(team) {
   }
   return {
     label: "Free Transfers",
-    value: `${summary.freeTransferAllowance} of ${summary.freeTransferAllowance}`,
+    value: `${summary.freeTransfersRemaining} of ${summary.freeTransferAllowance}`,
     additionalTransfers: 0,
   };
 }
@@ -3029,6 +3126,13 @@ function ensureFantasyTeamBaseline(team) {
 }
 
 function getFantasyTeamBaselineCodes(team) {
+  const historyBaseline = getTeamHistoryBaseline(team.key);
+  if (historyBaseline) {
+    return {
+      drivers: historyBaseline.drivers,
+      constructors: historyBaseline.constructors,
+    };
+  }
   return {
     drivers: Array.isArray(team.baselineDrivers)
       ? team.baselineDrivers
@@ -3040,6 +3144,10 @@ function getFantasyTeamBaselineCodes(team) {
 }
 
 function getFantasyFreeTransferAllowance(team) {
+  const historyBaseline = getTeamHistoryBaseline(team.key);
+  if (historyBaseline && Number.isFinite(Number(historyBaseline.freeTransferAllowance))) {
+    return Number(historyBaseline.freeTransferAllowance);
+  }
   if (Number.isFinite(Number(team.freeTransferAllowance)) && Number(team.freeTransferAllowance) > 0) return Number(team.freeTransferAllowance);
   const parsedTotal = parseFantasyTransferTotal(team.freeTransfers);
   return parsedTotal > 0 ? parsedTotal : 2;
@@ -3057,6 +3165,7 @@ function finishCurrentRaceAndPrepareNext() {
   upsertTeamHistoryRecord(record);
   prepareFantasyTeamsForNextRace(record);
   advanceActiveFantasyRace(record);
+  syncFantasyDataSources();
   persistTeamHistoryState();
   persistCurrent();
   renderFantasyTeams();
@@ -4187,12 +4296,15 @@ function renderStandaloneTeamBuilder() {
       <article class="fantasy-team-card standalone-builder-card">
         <header class="fantasy-team-header">
           <div class="fantasy-team-title">
-            <span class="fantasy-team-tag builder">TB</span>
-            <h3>Team Builder</h3>
+            <input class="fantasy-team-tag builder standalone-builder-tag-input" data-builder-team-tag aria-label="Team initials" type="text" maxlength="2" value="${escapeAttr(builder.teamTag)}">
+            <input class="standalone-builder-team-name-input" data-builder-team-name aria-label="Team name" type="text" value="${escapeAttr(builder.teamName)}">
           </div>
-          <div class="fantasy-transfer-readout">
-            <span>Total Cost</span>
-            <strong class="${remaining !== null && remaining < 0 ? "negative" : ""}">${escapeHtml(formatMoney(totalCost))}</strong>
+          <div class="standalone-builder-header-actions">
+            <button type="button" class="standalone-builder-capture" data-builder-capture="true" data-capture-exclude="true" title="Save the selected team card as a PNG">Capture</button>
+            <div class="fantasy-transfer-readout">
+              <span>Total Cost</span>
+              <strong class="${remaining !== null && remaining < 0 ? "negative" : ""}">${escapeHtml(formatMoney(totalCost))}</strong>
+            </div>
           </div>
         </header>
         <section class="fantasy-roster">
@@ -4251,12 +4363,136 @@ function restoreStandaloneBuilderPoolScroll(scrollTop = 0) {
   });
 }
 
+async function captureStandaloneTeamBuilderCard(button) {
+  const card = document.querySelector("#teamBuilderMirror .standalone-builder-card");
+  if (!card || button.disabled) return;
+
+  if (button.dataset.captureUrl) {
+    downloadPreparedTeamBuilderCapture(button);
+    return;
+  }
+
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.textContent = "Saving";
+  let capturePrepared = false;
+  let captureTarget = null;
+
+  try {
+    if (typeof window.html2canvas !== "function") throw new Error("Capture renderer is unavailable");
+    captureTarget = createTeamBuilderCaptureTarget(card);
+    const canvas = await window.html2canvas(captureTarget, {
+      backgroundColor: null,
+      logging: false,
+      scale: 2,
+      useCORS: true,
+      ignoreElements: (element) => element.hasAttribute("data-capture-exclude"),
+      onclone: (captureDocument) => applyTeamBuilderCaptureStyles(captureTarget, captureDocument),
+    });
+    const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!pngBlob) throw new Error("PNG generation failed");
+    button.dataset.captureUrl = URL.createObjectURL(pngBlob);
+    button.textContent = "Download PNG";
+    button.title = "Save the prepared team card PNG";
+    capturePrepared = true;
+  } catch (error) {
+    console.error("Unable to capture Team Builder card", error);
+    button.textContent = "Retry";
+  } finally {
+    captureTarget?.remove();
+    button.disabled = false;
+    if (!capturePrepared) {
+      window.setTimeout(() => {
+        button.textContent = originalLabel;
+      }, 1200);
+    }
+  }
+}
+
+function createTeamBuilderCaptureTarget(card) {
+  const bounds = card.getBoundingClientRect();
+  const captureTarget = card.cloneNode(true);
+  captureTarget.classList.add("standalone-builder-capture-target");
+  captureTarget.querySelector(".standalone-builder-footer")?.remove();
+  captureTarget.querySelectorAll("[data-capture-exclude]").forEach((element) => element.remove());
+  captureTarget.setAttribute("aria-hidden", "true");
+  captureTarget.style.position = "fixed";
+  captureTarget.style.left = "-10000px";
+  captureTarget.style.top = "0";
+  captureTarget.style.width = `${Math.ceil(bounds.width)}px`;
+  captureTarget.style.height = "auto";
+  captureTarget.style.minHeight = "0";
+  captureTarget.style.maxHeight = "none";
+  captureTarget.style.alignSelf = "start";
+  captureTarget.style.gridTemplateRows = "auto auto";
+  captureTarget.style.pointerEvents = "none";
+  document.body.append(captureTarget);
+  return captureTarget;
+}
+
+function downloadPreparedTeamBuilderCapture(button) {
+  const captureUrl = button.dataset.captureUrl;
+  if (!captureUrl) return;
+  const link = document.createElement("a");
+  link.href = captureUrl;
+  link.download = "pitwall-team-builder.png";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  button.disabled = true;
+  button.textContent = "Saved";
+  window.setTimeout(() => {
+    URL.revokeObjectURL(captureUrl);
+    delete button.dataset.captureUrl;
+    button.disabled = false;
+    button.textContent = "Capture";
+    button.title = "Save the selected team card as a PNG";
+  }, 1200);
+}
+
+function applyTeamBuilderCaptureStyles(sourceCard, captureDocument) {
+  const sourceAssets = [...sourceCard.querySelectorAll(".fantasy-asset")];
+  const clonedAssets = [...captureDocument.querySelectorAll(".standalone-builder-capture-target .fantasy-asset")];
+  clonedAssets.forEach((asset, index) => {
+    const sourceAsset = sourceAssets[index];
+    const color = rgbaFromHex(getComputedStyle(sourceAsset).getPropertyValue("--fantasy-color"), 0.22);
+    const glow = rgbaFromHex(getComputedStyle(sourceAsset).getPropertyValue("--fantasy-color"), 0.34);
+    const imageBand = asset.querySelector(".fantasy-image-band");
+    const code = asset.querySelector(".fantasy-code");
+    const image = asset.querySelector("img");
+    if (imageBand) imageBand.style.background = `linear-gradient(135deg, ${color}, transparent 58%), rgba(2, 9, 14, 0.94)`;
+    if (code) code.style.textShadow = `0 0 10px ${glow}`;
+    if (image) {
+      // html2canvas misreads the oversized in-app crop; preserve the photo aspect ratio in PNG output.
+      image.style.width = "100%";
+      image.style.height = "100%";
+      image.style.objectFit = "cover";
+      image.style.objectPosition = asset.classList.contains("driver") ? "center 12%" : "center";
+    }
+  });
+}
+
+function rgbaFromHex(color, alpha) {
+  const value = String(color || "").trim().replace("#", "");
+  const normalized = value.length === 3
+    ? value.split("").map((digit) => digit + digit).join("")
+    : value;
+  if (!/^[0-9a-fA-F]{6}$/.test(normalized)) return `rgba(36, 230, 208, ${alpha})`;
+  const red = Number.parseInt(normalized.slice(0, 2), 16);
+  const green = Number.parseInt(normalized.slice(2, 4), 16);
+  const blue = Number.parseInt(normalized.slice(4, 6), 16);
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+}
+
 function getStandaloneTeamBuilderState() {
   if (!state.teamBuilder || typeof state.teamBuilder !== "object") {
     state.teamBuilder = { drivers: [], constructors: [], budgetLimit: "", listType: "driver", search: "", sortKey: "value", sortDirection: "desc" };
   }
   if (!Array.isArray(state.teamBuilder.drivers)) state.teamBuilder.drivers = [];
   if (!Array.isArray(state.teamBuilder.constructors)) state.teamBuilder.constructors = [];
+  if (typeof state.teamBuilder.teamName !== "string") state.teamBuilder.teamName = "Team Builder";
+  if (typeof state.teamBuilder.teamTag !== "string") state.teamBuilder.teamTag = "TB";
+  state.teamBuilder.teamTag = state.teamBuilder.teamTag.replace(/[^a-z]/gi, "").slice(0, 2).toUpperCase() || "TB";
   if (!state.teamBuilder.listType) state.teamBuilder.listType = "driver";
   if (!["asset", "picked", "points", "value"].includes(state.teamBuilder.sortKey)) state.teamBuilder.sortKey = "value";
   if (!["asc", "desc"].includes(state.teamBuilder.sortDirection)) state.teamBuilder.sortDirection = "desc";
@@ -4977,6 +5213,10 @@ function readTextFile(file, callback) {
 
 function downloadTextFile(filename, content, type = "text/plain") {
   const blob = new Blob([content], { type });
+  downloadBlob(filename, blob);
+}
+
+function downloadBlob(filename, blob) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

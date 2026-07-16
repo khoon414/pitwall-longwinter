@@ -2776,6 +2776,65 @@ main::-webkit-scrollbar-thumb {
   overflow: hidden;
 }
 
+.standalone-builder-tag-input,
+.standalone-builder-team-name-input {
+  appearance: none;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid transparent;
+  outline: none;
+  box-shadow: none;
+}
+
+.standalone-builder-tag-input {
+  padding: 0;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.standalone-builder-team-name-input {
+  width: 100%;
+  padding: 3px 4px;
+  color: var(--text);
+  background: transparent;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.standalone-builder-tag-input:focus,
+.standalone-builder-team-name-input:focus {
+  border-color: rgba(36, 230, 208, 0.62);
+  background: rgba(36, 230, 208, 0.06);
+}
+
+.standalone-builder-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 7px;
+}
+
+.standalone-builder-capture {
+  min-height: 25px;
+  padding: 0 8px;
+  color: var(--cyan);
+  border: 1px solid rgba(36, 230, 208, 0.42);
+  border-radius: 5px;
+  background: rgba(36, 230, 208, 0.06);
+  font-family: var(--font-hud);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.standalone-builder-capture:disabled {
+  opacity: 0.58;
+}
+
 .standalone-builder-card .fantasy-asset {
   grid-template-rows: 82px 28px;
   height: 110px;
